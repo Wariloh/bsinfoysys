@@ -704,16 +704,18 @@ async function loadInquiries() {
     document.getElementById('houseForm').addEventListener('submit', async function (e) {
   e.preventDefault(); // Stops the page refresh that signs you out
 
-  const payload = {
-    id: document.getElementById('houseId').value || undefined,
-    name: document.getElementById('houseName').value,
-    address: document.getElementById('houseAddress').value,
-    price: Number(document.getElementById('housePrice').value),
-    totalRooms: Number(document.getElementById('houseTotal').value),
-    availableRooms: Number(document.getElementById('houseAvailable').value)
-  };
-
-const res = await fetch(`${API_URL}/houses`, {
+const payload = {
+  name: document.getElementById('houseName').value.trim(),
+  address: document.getElementById('houseAddress').value.trim(),
+  price: Number(document.getElementById('housePrice').value),
+  total: Number(document.getElementById('houseTotal').value),
+  available: Number(document.getElementById('houseAvailable').value),
+  type: document.getElementById('houseType')?.value || '',
+  amenities: document.getElementById('houseAmenities')?.value || '',
+  house_rules: document.getElementById('houseRules')?.value || ''
+};
+  try {
+  const res = await fetch(`${API_URL}/houses`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(payload)
