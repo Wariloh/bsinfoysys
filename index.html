@@ -447,9 +447,6 @@
           <button class="favorite-btn" style="${isFav ? 'background:#ef4444; color:#fff;' : ''}" onclick="toggleFavorite(${h.id}, '${h.name.replace(/'/g, "\\'")}', '${h.address.replace(/'/g, "\\'")}', ${h.price})">
             ${isFav ? '♥ Favorited' : '♡ Favorite'}
           </button>
-          <button type="button" onclick="openPaymentModal(${h.id})" style="margin-top:8px; width:100%; background:#10b981; color:#fff; border:none; padding:8px; border-radius:6px; cursor:pointer;">
-           Book / Pay
-          </button>
         </div>
       </div>
     `;
@@ -773,52 +770,7 @@ const payload = {
     alert('Could not save listing.');
     }
     });
-    function openPaymentModal(houseId) {
-  const house = globalHouses.find(h => String(h.id) === String(houseId));
-  if (!house) return;
-
-  document.getElementById('payHouseId').value = house.id;
-  document.getElementById('payModalTitle').innerText = `Pay for ${house.name}`;
-  document.getElementById('payAmount').value = house.price;
-  document.getElementById('payTenantName').value = currentUser?.name || '';
-  document.getElementById('paymentModal').style.display = 'flex';
-}
-
-function closePaymentModal() {
-  document.getElementById('paymentModal').style.display = 'none';
-}
-
-document.getElementById('paymentForm').addEventListener('submit', async function (e) {
-  e.preventDefault();
-
-  const payload = {
-    houseId: document.getElementById('payHouseId').value,
-    tenantName: document.getElementById('payTenantName').value.trim(),
-    amount: Number(document.getElementById('payAmount').value),
-    method: document.getElementById('payMethod').value,
-    referenceNumber: document.getElementById('payReference').value.trim()
-  };
-
-  try {
-    const res = await fetch(`${API_URL}/payments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Payment failed');
-
-    document.getElementById('paymentForm').reset();
-    closePaymentModal();
-    await loadHouses();
-    await loadDashboard();
-    alert(`Payment confirmed! Receipt Ref: ${data.payment.referenceNumber}`);
-  } catch (err) {
-    console.error(err);
-    alert(err.message || 'Could not process payment.');
-  }
-});
+ 
   </script>
 </body>
 </html>

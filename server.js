@@ -323,54 +323,7 @@ app.delete('/api/reservations/:id', (req, res) => {
   reservations = reservations.filter(r => r.id != req.params.id);
   res.json({ message: "Cancelled" });
 });
-const payments = [];
 
-app.post('/api/payments', (req, res) => {
-  const { houseId, tenantName, amount, method, referenceNumber } = req.body;
-
-  if (!houseId || !tenantName || !amount || Number(amount) <= 0) {
-    return res.status(400).json({ error: 'Missing or invalid payment details' });
-  }
-
-  const house = houses.find(h => String(h.id) === String(houseId));
-  if (!house) {
-    return res.status(404).json({ error: 'Boarding house not found' });
-  }
-
-  const payment = {
-    id: Date.now(),
-    houseId: house.id,
-    houseName: house.name,
-    tenantName: String(tenantName).trim(),
-    amount: Number(amount),
-    method: method || 'GCash',
-    referenceNumber: referenceNumber ? String(referenceNumber).trim() : `PAY-${Date.now()}`,
-    status: 'Paid',
-    createdAt: nowIso()
-  };
-
-  payments.push(payment);
-
-  reservations.push({
-    id: reservations.length + 1,
-    house_id: house.id,
-    house_name: house.name,
-    student_name: payment.tenantName,
-    status: 'Paid',
-    date: nowIso()
-  });
-
-  if (typeof house.available === 'number' && house.available > 0) {
-    house.available -= 1;
-  }
-
-  addNotification('Payment Received', `${payment.tenantName} paid ₱${payment.amount.toLocaleString()} for ${house.name} (${payment.method})`);
-  res.status(201).json({ payment, house });
-});
-
-app.get('/api/payments', (req, res) => {
-  res.json(payments);
-});
 // ==========================================
 // USER DIRECTORY API
 // ==========================================
