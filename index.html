@@ -89,7 +89,7 @@
           <div class="card-header"><h2>Favorite Boarding Houses</h2></div>
           <div id="favoritesList"><p style="color: var(--text-muted); text-align: center;">No favorites saved.</p></div>
         </div>
-
+        
         <!-- SEARCH & CARDS -->
         <div class="card">
           <div class="card-header"><h2>Find Your Stay</h2></div>
@@ -223,6 +223,45 @@
       </form>
     </div>
   </div>
+  <!-- PAYMENT MODAL -->
+<div id="paymentModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9999; align-items:center; justify-content:center;">
+  <div class="card" style="width:90%; max-width:420px; padding:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 id="payModalTitle" style="margin:0;">Pay Reservation</h3>
+      <button type="button" onclick="closePaymentModal()" style="background:none; border:none; color:inherit; font-size:1.2rem; cursor:pointer;">✕</button>
+    </div>
+
+    <form id="paymentForm">
+      <input type="hidden" id="payHouseId">
+
+      <div class="form-group">
+        <label>Tenant Full Name</label>
+        <input id="payTenantName" required placeholder="e.g. Juan Dela Cruz">
+      </div>
+
+      <div class="form-group">
+        <label>Amount (₱)</label>
+        <input id="payAmount" type="number" required readonly>
+      </div>
+
+      <div class="form-group">
+        <label>Payment Method</label>
+        <select id="payMethod" required>
+          <option value="GCash">GCash</option>
+          <option value="Maya">Maya</option>
+          <option value="Cash on Move-in">Cash on Move-in</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Reference Number</label>
+        <input id="payReference" required placeholder="e.g. 9012345678901">
+      </div>
+
+      <button type="submit" class="btn-submit" style="width:100%; margin-top:10px;">Confirm Payment</button>
+    </form>
+  </div>
+</div>
 
   <!-- LEAFLET MAP SCRIPT -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -407,6 +446,9 @@
           <button class="inquire-btn" onclick="openHouseInfo(${h.id})">ℹ️ Details</button>
           <button class="favorite-btn" style="${isFav ? 'background:#ef4444; color:#fff;' : ''}" onclick="toggleFavorite(${h.id}, '${h.name.replace(/'/g, "\\'")}', '${h.address.replace(/'/g, "\\'")}', ${h.price})">
             ${isFav ? '♥ Favorited' : '♡ Favorite'}
+          </button>
+          <button type="button" onclick="openPaymentModal(${h.id})" style="margin-top:8px; width:100%; background:#10b981; color:#fff; border:none; padding:8px; border-radius:6px; cursor:pointer;">
+           Book / Pay
           </button>
         </div>
       </div>
@@ -731,6 +773,51 @@ const payload = {
     alert('Could not save listing.');
     }
     });
+    function openPaymentModal(houseId) {
+  const house = globalHouses.find(h => String(h.id) === String(houseId));
+  if (!house) return;
+
+  document.getElementById('payHouseId').value = house.id;
+  document.getElementById('payModalTitle').innerText = `Pay for ${house.name}`;
+  document.getElementById('payAmount').value = house.price;
+  document.getElementById('payTenantName').value = currentUser?.name || '';
+  document.getElementById('paymentModal').style.display = 'flex';
+}
+
+function closePaymentModal() {
+  document.getElementById('paymentModal').style.display = 'none';
+}
+
+document.getElementById('paymentForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+
+  const payload = {
+    houseId: document.getElementById('payHouseId').value,
+    tenantName: document.getElementById('payTenantName').value.trim(),
+    amount: Number(document.getElementById('payAmount').value),
+    method: document.getElementById('payMethod').value,
+    referenceNumber: document.getElementById('payReference').value.trim()
+  };
+
+  try {
+    const res = await fetch(`${API_URL}/payments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Payment failed');
+
+    document.getElementById('paymentForm').reset();
+    closePaymentModal();
+    await loadHouses();
+    alert(`Payment confirmed! Receipt Ref: ${data.payment.referenceNumber}`);
+  } catch (err) {
+    console.error(err);
+    alert(err.message || 'Could not process payment.');
+  }
+});
   </script>
 </body>
 </html>
