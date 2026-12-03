@@ -724,7 +724,8 @@ const payload = {
     if (!res.ok) throw new Error('Failed to save listing');
 
     document.getElementById('houseForm').reset();
-    // Call your existing function that reloads listings/map here (e.g. loadListings())
+    await loadHouses();
+    alert('Listing saved!');
     } catch (err) {
     console.error(err);
     alert('Could not save listing.');
