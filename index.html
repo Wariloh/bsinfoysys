@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KabacanStays - Boarding House Directory</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- LEAFLET MAP CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- HEADER -->
+    <div class="app-header">
+      <div class="header-title-wrapper">
+        <svg class="home-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 11-1.06 1.06l-.97-.97v7.88a1.75 1.75 0 01-1.75 1.75H6.56A1.75 1.75 0 014.81 20.5v-7.88l-.97.97a.75.75 0 01-1.06-1.06l8.69-8.69zM9.5 20.5h5v-6.25a.75.75 0 00-.75-.75h-3.5a.75.75 0 00-.75.75v6.25z"/>
+        </svg>
+        <h1>Kabacan<span>Stays</span></h1>
+      </div>
+      <p>Boarding House Directory & Role Portal</p>
+    </div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="view-login" class="card" style="max-width: 400px; margin: 40px auto;">
+      <div class="card-header">
+        <h2>Sign In to KabacanStays</h2>
+      </div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="loginEmail" placeholder="e.g. maria@usm.edu.ph" required>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="Enter password" required>
+        </div>
+        <button type="submit" class="btn-submit">Sign In</button>
+      </form>
+      <div style="margin-top: 16px; font-size: 0.8rem; color: var(--text-muted); text-align: center; line-height: 1.5;">
+        <strong>Demo Credentials:</strong><br>
+        Admin: <code>admin@kabacan.edu.ph</code> / <code>123</code><br>
+        BH Owner: <code>reyes@owner.com</code> / <code>123</code><br>
+        Student: <code>maria@usm.edu.ph</code> / <code>123</code>
+      </div>
+    </div>
+
+    <!-- MAIN APP DASHBOARD (Hidden until logged in) -->
+    <div id="app-main" class="hidden">
+      
+      <!-- USER SESSION STATUS BAR -->
+      <div class="user-bar">
+        <div class="user-info">Logged in as: <strong id="currentUserLabel">--</strong> (<span id="currentRoleLabel">--</span>)</div>
+        <button class="logout-btn" onclick="logout()">Sign Out</button>
+      </div>
+
+      <!-- ROLE-BASED NAVIGATION TABS -->
+      <div class="nav-toggle-bar" id="navBar">
+        <!-- Injected based on role -->
+      </div>
+
+      <!-- SYSTEM METRICS -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Overview</h2>
+        </div>
+        <div class="metric-grid">
+          <div class="metric-box"><label>Listings</label><span id="stat-houses">--</span></div>
+          <div class="metric-box"><label>Rooms</label><span id="stat-rooms">--</span></div>
+          <div class="metric-box"><label>Inquiries</label><span id="stat-inquiries">--</span></div>
+          <div class="metric-box"><label>Reservations</label><span id="stat-reservations">--</span></div>
+        </div>
+      </div>
+
+      <!-- TAB 1: STUDENT VIEW (DIRECTORY & MAP) -->
+      <div id="tab-student-view" class="tab-content hidden">
+        <!-- INTERACTIVE MAP SECTION -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Kabacan Boarding House Map</h2>
+          </div>
+          <div id="mapContainer"></div>
+        </div>
+
+        <!-- FAVORITES -->
+        <div class="card">
+          <div class="card-header"><h2>Favorite Boarding Houses</h2></div>
+          <div id="favoritesList"><p style="color: var(--text-muted); text-align: center;">No favorites saved.</p></div>
+        </div>
+
+        <!-- SEARCH & CARDS -->
+        <div class="card">
+          <div class="card-header"><h2>Find Your Stay</h2></div>
+          <div class="filter-bar">
+            <input type="text" id="searchBox" placeholder="Search house or landmark..." oninput="renderCards()">
+            <select id="locationFilter" onchange="renderCards()"><option value="">All locations</option></select>
+            <select id="priceFilter" onchange="renderCards()">
+              <option value="">Any price</option>
+              <option value="1500">Under ₱1,500</option>
+              <option value="2500">Under ₱2,500</option>
+            </select>
+            <button class="btn-secondary" onclick="resetFilters()">Reset</button>
+          </div>
+          <div id="houseGrid" class="house-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: INQUIRIES & MESSAGES -->
+      <div id="tab-inquiries-view" class="tab-content hidden">
+        <div class="card">
+          <div class="card-header"><h2>Inquiry Inbox</h2></div>
+          <div id="inquiriesContainer"><p style="color: var(--text-muted); text-align: center;">Loading inbox...</p></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: NOTIFICATIONS -->
+      <div id="tab-notifications-view" class="tab-content hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2>System Notifications</h2>
+            <button class="btn-secondary" onclick="markAllNotificationsRead()">Mark All Read</button>
+          </div>
+          <div id="notificationsContainer"><p style="color: var(--text-muted); text-align: center;">Loading notifications...</p></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: BH OWNER MANAGEMENT -->
+      <div id="tab-owner-view" class="tab-content hidden">
+        <div class="card">
+          <div class="card-header"><h2 id="formHeading">Add / Edit Boarding House</h2></div>
+          <form id="houseForm">
+            <input type="hidden" id="houseId">
+            <div class="form-group"><label>Boarding House Name</label><input id="houseName" required placeholder="e.g. Sunrise Boarding House"></div>
+            <div class="form-group"><label>Address / Landmark</label><input id="houseAddress" required placeholder="e.g. Sunrise Street, Kabacan"></div>
+            <div style="display: flex; gap: 10px;">
+              <div class="form-group" style="flex:1;"><label>Price (₱)</label><input id="housePrice" type="number" required></div>
+              <div class="form-group" style="flex:1;"><label>Total Rooms</label><input id="houseTotal" type="number" required></div>
+              <div class="form-group" style="flex:1;"><label>Available</label><input id="houseAvailable" type="number" required></div>
+            </div>
+            <button type="submit" class="btn-submit">Save Listing</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>Your Managed Listings</h2></div>
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>Boarding House</th><th>Price</th><th>Availability</th><th>Quick Adjust</th><th>Actions</th></tr></thead>
+              <tbody id="owner-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: ADMIN USER DIRECTORY -->
+      <div id="tab-admin-view" class="tab-content hidden">
+        <div class="card">
+          <div class="card-header"><h2>Register New Account</h2></div>
+          <form id="register-form">
+            <div class="form-group"><label>Full Name</label><input type="text" id="reg-name" required></div>
+            <div class="form-group"><label>Email</label><input type="email" id="reg-email" required></div>
+            <div class="form-group"><label>Password</label><input type="text" id="reg-password" placeholder="123" required></div>
+            <div class="form-group">
+              <label>Role</label>
+              <select id="reg-role"><option value="Student">Student</option><option value="BH Owner">BH Owner</option><option value="Admin">Admin</option></select>
+            </div>
+            <button type="submit" class="btn-submit">Add Account</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>User Directory</h2></div>
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="user-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- HOUSE INFO & REVIEWS MODAL -->
+  <div id="houseInfoModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeHouseModal()">
+    <div class="modal">
+      <button class="close-modal" onclick="closeHouseModal()">×</button>
+      <h2 id="infoModalTitle" style="color: var(--primary);">Boarding House Details</h2>
+      <div id="infoModalBody" style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 12px;"></div>
+      
+      <div style="border-top: 1px solid var(--border-color); padding-top: 10px;">
+        <h3 style="font-size: 0.9rem; margin-bottom: 6px;">Reviews</h3>
+        <div id="reviewsList"></div>
+      </div>
+
+      <div style="border-top: 1px solid var(--border-color); padding-top: 10px; margin-top: 10px;">
+        <h3 style="font-size: 0.9rem; margin-bottom: 6px;">Inquire</h3>
+        <form id="inquiryForm">
+          <input type="hidden" id="inqHouseId">
+          <input type="text" id="inqName" placeholder="Your Name" required style="margin-bottom: 6px;">
+          <input type="text" id="inqContact" placeholder="Your Email / Phone" required style="margin-bottom: 6px;">
+          <textarea id="inqMessage" placeholder="Ask a question..." required style="min-height: 50px; margin-bottom: 6px;"></textarea>
+          <button type="submit" class="btn-submit">Send Message</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAT THREAD MODAL -->
+  <div id="chatModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeChatModal()">
+    <div class="modal">
+      <button class="close-modal" onclick="closeChatModal()">×</button>
+      <h2 id="chatSubject" style="color: var(--primary);">Inquiry Chat</h2>
+      <div id="chatMessages" class="thread"></div>
+      <form id="replyForm">
+        <input type="hidden" id="chatInquiryId">
+        <textarea id="replyBody" placeholder="Type reply..." required style="min-height: 50px; margin-bottom: 6px;"></textarea>
+        <button type="submit" class="btn-submit">Send Reply</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- LEAFLET MAP SCRIPT -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    const isLocalServer = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const API_URL = isLocalServer
+    ? '/api'
+    : 'https://bsinfoysys.onrender.com/api';
+    let currentUser = null;
+    let globalHouses = [];
+    let map = null;
+    let markers = [];
+
+    // LOGIN & AUTHENTICATION
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+
+      try {
+        const res = await fetch(`${API_URL}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error || "Login failed");
+
+        currentUser = data.user;
+        setupPortal();
+      } catch (err) {
+        alert("Login failed: Unable to connect to server.");
+      }
+    });
+
+    function logout() {
+      currentUser = null;
+      document.getElementById('view-login').classList.remove('hidden');
+      document.getElementById('app-main').classList.add('hidden');
+      document.getElementById('loginForm').reset();
+    }
+
+    // ROLE PORTAL SETUP
+    function setupPortal() {
+      document.getElementById('view-login').classList.add('hidden');
+      document.getElementById('app-main').classList.remove('hidden');
+
+      document.getElementById('currentUserLabel').innerText = currentUser.name;
+      document.getElementById('currentRoleLabel').innerText = currentUser.role;
+
+      const navBar = document.getElementById('navBar');
+      navBar.innerHTML = '';
+
+      if (currentUser.role === 'Admin') {
+        navBar.innerHTML = `
+          <button class="tab-btn active" onclick="switchTab('admin-view')">User Directory</button>
+          <button class="tab-btn" onclick="switchTab('owner-view')">All Listings</button>
+          <button class="tab-btn" onclick="switchTab('student-view')">Map & Directory</button>
+          <button class="tab-btn" onclick="switchTab('inquiries-view')">Inquiries</button>
+          <button class="tab-btn" onclick="switchTab('notifications-view')">Notifications 🔔</button>
+        `;
+        switchTab('admin-view');
+      } else if (currentUser.role === 'BH Owner') {
+        navBar.innerHTML = `
+          <button class="tab-btn active" onclick="switchTab('owner-view')">Manage My Listings</button>
+          <button class="tab-btn" onclick="switchTab('inquiries-view')">Student Inquiries</button>
+          <button class="tab-btn" onclick="switchTab('notifications-view')">Notifications 🔔</button>
+        `;
+        switchTab('owner-view');
+      } else { // Student
+        navBar.innerHTML = `
+          <button class="tab-btn active" onclick="switchTab('student-view')">Directory & Map</button>
+          <button class="tab-btn" onclick="switchTab('inquiries-view')">My Messages</button>
+          <button class="tab-btn" onclick="switchTab('notifications-view')">Notifications 🔔</button>
+        `;
+        switchTab('student-view');
+      }
+
+      loadHouses();
+      renderFavorites();
+      loadDashboard();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      if (event && event.target) event.target.classList.add('active');
+
+      if (tabId === 'student-view') initMap();
+      if (tabId === 'inquiries-view') loadInquiries();
+      if (tabId === 'notifications-view') loadNotifications();
+      if (tabId === 'admin-view') loadUsers();
+    }
+
+    // LEAFLET MAP INITIALIZATION (Kabacan Coordinates: 7.1105, 124.8380)
+    function initMap() {
+      setTimeout(() => {
+        const mapEl = document.getElementById('mapContainer');
+        if (!mapEl) return;
+
+        if (!map && typeof L !== 'undefined') {
+          try {
+            // Center map around Kabacan Town Center
+            map = L.map('mapContainer').setView([7.1105, 124.8380], 15);
+
+            // OpenStreetMap tile layer for online mapping
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              maxZoom: 19,
+              attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+          } catch (e) {
+            console.warn("Map setup error:", e);
+          }
+        }
+
+        if (map) {
+          map.invalidateSize();
+          renderMapMarkers();
+        }
+      }, 200);
+    }
+    function renderMapMarkers() {
+      if (!map) return;
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+
+      globalHouses.forEach(h => {
+        const marker = L.marker([h.lat, h.lng]).addTo(map);
+        marker.bindPopup(`
+          <div style="text-align: center;">
+            <strong style="font-size:0.95rem; color:#10b981;">${h.name}</strong><br>
+            <span style="font-size:0.8rem;">📍 ${h.address}</span><br>
+            <span style="font-size:0.85rem; font-weight:bold;">₱${Number(h.price).toLocaleString()} / mo</span><br>
+            <button style="margin-top:6px; background:#10b981; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:0.75rem;" onclick="openHouseInfo(${h.id})">View Details</button>
+          </div>
+        `);
+        markers.push(marker);
+      });
+    }
+
+    // DATA FETCHING
+    async function loadDashboard() {
+      const res = await fetch(`${API_URL}/dashboard`);
+      const data = await res.json();
+      document.getElementById('stat-houses').innerText = data.systemInfo.totalHouses;
+      document.getElementById('stat-rooms').innerText = data.systemInfo.availableRooms;
+      document.getElementById('stat-reservations').innerText = data.systemInfo.totalReservations;
+      document.getElementById('stat-inquiries').innerText = data.systemInfo.totalInquiries;
+    }
+
+    async function loadHouses() {
+      const res = await fetch(`${API_URL}/houses`);
+      globalHouses = await res.json();
+      renderCards();
+      renderOwnerTable();
+      renderMapMarkers();
+    }
+
+    function renderCards() {
+  const grid = document.getElementById('houseGrid');
+  if (!grid) return;
+
+  grid.innerHTML = globalHouses.map(h => {
+    const isFav = favorites.some(f => f.id === h.id);
+    return `
+      <div class="house-card">
+        <div>
+          <div style="display:flex; justify-content:space-between;">
+            <span class="tag">${h.type}</span>
+            <span class="rating-badge">⭐ ${h.rating}</span>
+          </div>
+          <h3>${h.name}</h3>
+          <div class="house-location">📍 ${h.address}</div>
+          <div class="house-price">₱${Number(h.price).toLocaleString()} <small>/ month</small></div>
+          <div style="font-size:0.8rem; color:var(--text-muted);">Available: <strong style="color:var(--primary);">${h.available}</strong> / ${h.total}</div>
+        </div>
+        <div class="house-buttons">
+          <button class="inquire-btn" onclick="openHouseInfo(${h.id})">ℹ️ Details</button>
+          <button class="favorite-btn" style="${isFav ? 'background:#ef4444; color:#fff;' : ''}" onclick="toggleFavorite(${h.id}, '${h.name.replace(/'/g, "\\'")}', '${h.address.replace(/'/g, "\\'")}', ${h.price})">
+            ${isFav ? '♥ Favorited' : '♡ Favorite'}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  renderFavorites();
+}
+
+    function renderOwnerTable() {
+      const tbody = document.getElementById('owner-table-body');
+      if (!tbody) return;
+      const listings = currentUser.role === 'BH Owner' ? globalHouses.filter(h => h.owner_id === currentUser.id) : globalHouses;
+
+      tbody.innerHTML = listings.map(h => `
+        <tr>
+          <td><strong>${h.name}</strong><br><small style="color:var(--text-muted);">📍 ${h.address}</small></td>
+          <td>₱${Number(h.price).toLocaleString()}</td>
+          <td>${h.available} / ${h.total} avail</td>
+          <td>
+            <button class="action-btn btn-role" onclick="adjustRooms(${h.id}, -1)">-1</button>
+            <button class="action-btn btn-role" onclick="adjustRooms(${h.id}, 1)">+1</button>
+          </td>
+          <td>
+            <button class="action-btn btn-deactivate" onclick="deleteHouse(${h.id})">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function adjustRooms(id, delta) {
+      await fetch(`${API_URL}/houses/${id}/rooms`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delta })
+      });
+      loadHouses();
+    }
+
+    async function deleteHouse(id) {
+      if (!confirm("Delete listing?")) return;
+      await fetch(`${API_URL}/houses/${id}`, { method: 'DELETE' });
+      loadHouses();
+    }
+
+let favorites = JSON.parse(localStorage.getItem('kabacan_favorites') || '[]');
+
+function toggleFavorite(id, name, address, price) {
+  const index = favorites.findIndex(item => item.id === id);
+  
+  if (index > -1) {
+    favorites.splice(index, 1);
+    alert(`${name} removed from favorites.`);
+  } else {
+    favorites.push({ id, name, address, price });
+    alert(`${name} saved to favorites!`);
+  }
+  
+  localStorage.setItem('kabacan_favorites', JSON.stringify(favorites));
+  renderFavorites();
+  renderCards();
+}
+
+function renderFavorites() {
+  const container = document.getElementById('favoritesList');
+  if (!container) return;
+
+  if (favorites.length === 0) {
+    container.innerHTML = `<p style="color: var(--text-muted); text-align: center;">No favorites saved.</p>`;
+    return;
+  }
+
+  container.innerHTML = favorites.map(f => `
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border-color);">
+      <div>
+        <strong style="color: var(--primary);">${f.name}</strong><br>
+        <small style="color: var(--text-muted);">📍 ${f.address} · ₱${Number(f.price).toLocaleString()}/mo</small>
+      </div>
+      <div>
+        <button class="inquire-btn" style="padding: 4px 8px; font-size: 0.75rem;" onclick="openHouseInfo(${f.id})">Details</button>
+        <button class="action-btn btn-deactivate" style="padding: 4px 8px; font-size: 0.75rem;" onclick="toggleFavorite(${f.id}, '${f.name.replace(/'/g, "\\'")}', '${f.address.replace(/'/g, "\\'")}', ${f.price})">Remove</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+
+    // MODALS & ACTIONS
+    function openHouseInfo(id) {
+      const h = globalHouses.find(x => x.id === id);
+      if (!h) return;
+      document.getElementById('inqHouseId').value = h.id;
+      document.getElementById('infoModalTitle').innerText = h.name;
+      document.getElementById('infoModalBody').innerHTML = `
+        <p><strong>Address:</strong> ${h.address}</p>
+        <p><strong>Rate:</strong> ₱${Number(h.price).toLocaleString()} / month</p>
+        <p><strong>Description:</strong> ${h.description}</p>
+        <p><strong>Rules:</strong> ${h.house_rules}</p>
+      `;
+      document.getElementById('houseInfoModal').classList.remove('hidden');
+    }
+
+    function closeChatModal() {
+      const modal = document.getElementById('chatModal');
+      if (modal) {
+        modal.classList.add('hidden');
+      }
+    }
+    function closeHouseModal() {
+   const modal = document.getElementById('houseInfoModal');
+   if (modal) {
+     modal.classList.add('hidden');
+   }
+ }
+
+    function openChatModal() {
+      const modal = document.getElementById('chatModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+      }
+    }
+
+      document.getElementById('inquiryForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const res = await fetch(`${API_URL}/inquiries`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              house_id: document.getElementById('inqHouseId').value,
+              inquirer_name: document.getElementById('inqName').value,
+              inquirer_contact: document.getElementById('inqContact').value,
+              message: document.getElementById('inqMessage').value
+          })
+        });
+
+        if (!res.ok) throw new Error("Failed to send inquiry");
+
+        alert("Inquiry & Reservation Request Sent!");
+        closeHouseModal();
+        
+        // REFRESH DASHBOARD STATS INSTANTLY
+        await loadDashboard();
+      } catch (err) {
+        alert("Error sending inquiry: " + err.message);
+      }
+    });
+
+async function loadInquiries() {
+      try {
+        const res = await fetch(`${API_URL}/inquiries`);
+        if (!res.ok) throw new Error("Failed to load inquiries");
+        const inquiries = await res.json();
+        const container = document.getElementById('inquiriesContainer');
+        
+        if (!container) return;
+
+        if (!inquiries || inquiries.length === 0) {
+          container.innerHTML = `<p style="color: var(--text-muted); text-align: center;">No inquiries found.</p>`;
+          return;
+        }
+
+        container.innerHTML = inquiries.map(i => `
+          <div class="inq-item" onclick="openChat(${i.id})" style="padding: 12px; border-bottom: 1px solid var(--border-color); cursor: pointer; background: rgba(255,255,255,0.03); margin-bottom: 8px; border-radius: 6px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="color: var(--primary);">${i.house_name || i.subject}</strong>
+              <small style="color: var(--text-muted);">${new Date(i.created_at).toLocaleDateString()}</small>
+            </div>
+            <div style="font-size: 0.85rem; margin-top: 4px;">
+              From: <strong>${i.inquirer_name}</strong> (${i.inquirer_contact})
+            </div>
+            <small style="color: #10b981;">💬 Click to open chat thread</small>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error("Error loading inquiries:", err);
+      }
+    }
+
+    async function openChat(id) {
+      try {
+        const res = await fetch(`${API_URL}/inquiries/${id}`);
+        if (!res.ok) throw new Error("Inquiry not found");
+        
+        const data = await res.json();
+        
+        document.getElementById('chatInquiryId').value = data.inquiry.id;
+        document.getElementById('chatSubject').innerText = `Chat: ${data.inquiry.house_name || data.inquiry.subject}`;
+        
+        const chatMessages = document.getElementById('chatMessages');
+        if (data.messages && data.messages.length > 0) {
+          chatMessages.innerHTML = data.messages.map(m => {
+            const isMe = (currentUser && currentUser.role === 'Student' && m.sender_role === 'inquirer') || 
+                         (currentUser && currentUser.role !== 'Student' && m.sender_role === 'owner');
+            return `
+              <div class="msg ${isMe ? 'mine' : ''}" style="margin-bottom: 8px; padding: 8px 12px; border-radius: 6px; background: ${isMe ? '#10b981' : '#1e293b'}; color: #fff; max-width: 80%; margin-left: ${isMe ? 'auto' : '0'};">
+                <small style="opacity: 0.8; display: block; font-size: 0.7rem;">${m.sender_name} (${m.sender_role})</small>
+                <div>${m.body}</div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          chatMessages.innerHTML = `<p style="color: var(--text-muted); text-align: center;">No messages yet.</p>`;
+        }
+        
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        document.getElementById('chatModal').classList.remove('hidden');
+      } catch (err) {
+        alert("Could not load message thread: " + err.message);
+      }
+    }
+
+    document.getElementById('replyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('chatInquiryId').value;
+      const bodyText = document.getElementById('replyBody').value;
+      if (!bodyText.trim()) return;
+
+      try {
+        const res = await fetch(`${API_URL}/inquiries/${id}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sender_role: currentUser.role === 'Student' ? 'inquirer' : 'owner',
+            sender_name: currentUser.name,
+            body: bodyText
+          })
+        });
+
+        if (!res.ok) throw new Error("Failed to send message");
+
+        document.getElementById('replyBody').value = '';
+        // Reload chat instantly so both student and owner can keep chatting continuously
+        await openChat(id);
+      } catch (err) {
+        alert("Error sending message: " + err.message);
+      }
+    });
+
+    async function loadNotifications() {
+      const res = await fetch(`${API_URL}/notifications`);
+      const data = await res.json();
+      document.getElementById('notificationsContainer').innerHTML = data.map(n => `
+        <div class="notification-item">
+          <strong>${n.title}</strong>
+          <p>${n.message}</p>
+          <small style="color:var(--text-muted);">${new Date(n.date).toLocaleString()}</small>
+        </div>
+      `).join('');
+    }
+
+    async function markAllNotificationsRead() {
+      await fetch(`${API_URL}/notifications/read-all`, { method: 'PATCH' });
+      loadNotifications();
+    }
+
+    async function loadUsers() {
+      const res = await fetch(`${API_URL}/users`);
+      const users = await res.json();
+      document.getElementById('user-table-body').innerHTML = users.map(u => `
+        <tr>
+          <td><strong>${u.name}</strong><br><small>${u.email}</small></td>
+          <td>${u.role}</td>
+          <td>${u.isActive ? 'Active' : 'Inactive'}</td>
+          <td><button class="action-btn btn-deactivate" onclick="deactivateUser(${u.id})">Deact</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function deactivateUser(id) {
+      await fetch(`${API_URL}/users/${id}/deactivate`, { method: 'PATCH' });
+      loadUsers();
+    }
+
+    // REGISTER NEW ACCOUNT
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('reg-name').value;
+      const email = document.getElementById('reg-email').value;
+      const password = document.getElementById('reg-password').value;
+      const role = document.getElementById('reg-role').value;
+
+      const res = await fetch(`${API_URL}/users/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password, role })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || "Registration failed");
+
+      alert("User added!");
+      document.getElementById('register-form').reset();
+      loadUsers();
+    });
+    document.getElementById('houseForm').addEventListener('submit', async function (e) {
+  e.preventDefault(); // Stops the page refresh that signs you out
+
+  const payload = {
+    id: document.getElementById('houseId').value || undefined,
+    name: document.getElementById('houseName').value,
+    address: document.getElementById('houseAddress').value,
+    price: Number(document.getElementById('housePrice').value),
+    totalRooms: Number(document.getElementById('houseTotal').value),
+    availableRooms: Number(document.getElementById('houseAvailable').value)
+  };
+
+  try {
+    const res = await fetch(`${API_URL}/listings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) throw new Error('Failed to save listing');
+
+    document.getElementById('houseForm').reset();
+    // Call your existing function that reloads listings/map here (e.g. loadListings())
+    } catch (err) {
+    console.error(err);
+    alert('Could not save listing.');
+    }
+    });
+  </script>
+</body>
+</html>

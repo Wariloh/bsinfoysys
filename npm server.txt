@@ -1,0 +1,9 @@
+npm init -y
+npm install express cors
+
+node server.js
+
+
+npx cloudflared tunnel --url http://localhost:5000
+
+npx qrcode-terminal ""
