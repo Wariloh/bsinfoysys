@@ -812,6 +812,7 @@ document.getElementById('paymentForm').addEventListener('submit', async function
     document.getElementById('paymentForm').reset();
     closePaymentModal();
     await loadHouses();
+    await loadDashboard();
     alert(`Payment confirmed! Receipt Ref: ${data.payment.referenceNumber}`);
   } catch (err) {
     console.error(err);

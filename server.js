@@ -343,18 +343,28 @@ app.post('/api/payments', (req, res) => {
     houseName: house.name,
     tenantName: String(tenantName).trim(),
     amount: Number(amount),
-    method: method || 'GCash / E-Wallet',
+    method: method || 'GCash',
     referenceNumber: referenceNumber ? String(referenceNumber).trim() : `PAY-${Date.now()}`,
     status: 'Paid',
-    createdAt: new Date().toISOString()
+    createdAt: nowIso()
   };
 
   payments.push(payment);
+
+  reservations.push({
+    id: reservations.length + 1,
+    house_id: house.id,
+    house_name: house.name,
+    student_name: payment.tenantName,
+    status: 'Paid',
+    date: nowIso()
+  });
 
   if (typeof house.available === 'number' && house.available > 0) {
     house.available -= 1;
   }
 
+  addNotification('Payment Received', `${payment.tenantName} paid ₱${payment.amount.toLocaleString()} for ${house.name} (${payment.method})`);
   res.status(201).json({ payment, house });
 });
 
